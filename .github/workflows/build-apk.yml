@@ -47,6 +47,12 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug
 
+      - name: Google Play versiyasini tayyorlash (tibbiy vositalar va ilova ichidagi to'lovsiz)
+        run: |
+          sed -i 's/const PLAY_BUILD = false;/const PLAY_BUILD = true;/' www/index.html
+          grep -q "const PLAY_BUILD = true;" www/index.html
+          npx cap copy android
+
       - name: Release keystore'ni tiklash
         run: |
           echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > android/release.keystore
