@@ -10,11 +10,12 @@ import json, re, sys, hashlib
 from xml.sax.saxutils import escape
 
 VOICE = "uz-UZ-MadinaNeural"
-ORAL_SCRIPTS = [("oliy-toifa", "oral-data-oliy"), ("1-toifa", "oral-data-birinchi"), ("2-toifa", "oral-data-ikkinchi"),
-                # patronaj: faqat yangi (boshqa bankdan olinmagan) savollar; nom "audio" maydonidan olinadi
-                ("oliy-toifa", "oral-data-pat-oliy"), ("1-toifa", "oral-data-pat-birinchi"), ("2-toifa", "oral-data-pat-ikkinchi"),
-                # AKT xodimlari (nom "audio" maydonidan: oral-akt-6NNN.mp3)
-                ("akt", "oral-data-akt")]
+# Og'zaki savollar www/data/oral-*.json fayllarida (ilova ularni kerak bo'lganda yuklaydi)
+ORAL_FILES = [("oliy-toifa", "oral-oliy"), ("1-toifa", "oral-birinchi"), ("2-toifa", "oral-ikkinchi"),
+              # patronaj: faqat yangi (boshqa bankdan olinmagan) savollar; nom "audio" maydonidan olinadi
+              ("oliy-toifa", "oral-pat-oliy"), ("1-toifa", "oral-pat-birinchi"), ("2-toifa", "oral-pat-ikkinchi"),
+              # AKT xodimlari (nom "audio" maydonidan: oral-akt-6NNN.mp3)
+              ("akt", "oral-akt")]
 TEST_SPECIALTIES = ["hamshiralik-ishi", "hamshiralik-patronaj", "akt-xodimi", "dmed-savodxonlik"]
 
 
@@ -42,11 +43,9 @@ def ssml(body):
 
 
 def build(index_html, data_dir):
-    s = open(index_html, encoding="utf-8").read()
     items = []
-    for key, script_id in ORAL_SCRIPTS:
-        m = re.search(r'<script id="%s" type="application/json">(.*?)</script>' % script_id, s, re.S)
-        for x in json.loads(m.group(1)):
+    for key, fname in ORAL_FILES:
+        for x in json.load(open(f"{data_dir}/{fname}.json", encoding="utf-8")):
             if x.get("src"):
                 continue  # ovozi asl bankdagi fayldan olinadi
             q, a = x["uz_lat"]["q"], x["uz_lat"]["a"]

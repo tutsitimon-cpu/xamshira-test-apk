@@ -52,7 +52,7 @@ tag = '<script id="tools-data" type="application/json">'
 if tag in s:
     s = re.sub(re.escape(tag) + r".*?</script>", lambda m: tag + blob + "</script>", s, count=1, flags=re.S)
 else:
-    anchor = re.search(r'<script id="oral-data-pat-ikkinchi" type="application/json">.*?</script>', s, re.S)
-    s = s[:anchor.end()] + "\n" + tag + blob + "</script>" + s[anchor.end():]
+    i = s.index("</head>")  # birinchi marta: <head> oxiriga joylaymiz
+    s = s[:i] + tag + blob + "</script>\n" + s[i:]
 open(p, "w", encoding="utf-8").write(s)
 print("tools-data:", len(blob), "bayt;", len(data["dict"]), "ta atama;", len(data["scales"]), "ta shkala")
