@@ -91,6 +91,91 @@ def ordinal_words(n):
 _LETTER = "A-Za-zʻʼ'"
 
 
+# --- Tibbiy va umumiy belgilar, birliklar, qisqartmalar ---
+_UZ_ACR = {  # o'zbekcha harf nomlari bilan o'qiladi
+    "OIV": "O-I-Ve", "EKG": "E-Ka-Ge", "EEG": "E-E-Ge", "JSST": "Je-Es-Es-Te", "BSJ": "Be-Es-Je",
+    "IFA": "I-Ef-A", "PZR": "Pe-Ze-Er", "KT": "Ka-Te", "MRT": "Em-Er-Te", "UTT": "U-Te-Te",
+    "QVP": "Qu-Ve-Pe", "FGDS": "Ef-Ge-De-Es", "RNK": "Er-En-Ka", "DNK": "De-En-Ka", "AKDS": "A-Ka-De-Es",
+    "ADS-M": "A-De-Es-Em", "OPV": "O-Pe-Ve", "TVI": "Te-Ve-I", "ART": "A-Er-Te", "IB": "I-Be",
+    "AKT": "A-Ka-Te", "ERI": "E-Er-I", "ALT": "A-El-Te", "AST": "A-Es-Te", "ABO": "A-Be-O",
+    "SMV": "Es-Em-Ve", "XUQ": "Xa-U-Qu", "TTG": "Te-Te-Ge", "PF": "Pe-Ef", "OʻRQ": "Oʻ-Er-Qu",
+    "TB": "taʼsir birligi", "mV": "millivolt",
+}
+_UNIT = {  # raqamdan keyin keladigan birliklar
+    "mm sim. ust.": "millimetr simob ustuni", "mm simob ustuni": "millimetr simob ustuni",
+    "mmol/l": "millimol litr", "g/l": "gramm litr", "l/daq": "litr daqiqasiga", "ml/kg": "millilitr kilogrammiga",
+    "mm/s": "millimetr sekundiga", "TB/ml": "taʼsir birligi millilitrda",
+    "mkg": "mikrogramm", "mg": "milligramm", "kg": "kilogramm", "ml": "millilitr", "sm": "santimetr",
+    "mm": "millimetr", "g": "gramm", "l": "litr", "°C": "gradus", "°": "gradus", "m²": "metr kvadrat",
+}
+_ROMAN = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12}
+_FRAC_DEN = {1: "oʻndan", 2: "yuzdan", 3: "mingdan"}
+
+
+def _dec(m):
+    a, b = m.group(1), m.group(2)
+    if set(b) == {"0"}:
+        return num_words(int(a))
+    return f"{num_words(int(a))} butun {_FRAC_DEN.get(len(b), 'mingdan')} {num_words(int(b))}"
+
+
+def med_norm(text):
+    L = _LETTER
+    # maxsus formulalar
+    text = text.replace("vazn kg / boʻy m²", "vazn kilogrammda, boʻyning metrdagi kvadratiga boʻlinadi")
+    text = text.replace("puls / sistolik bosim", "puls, sistolik bosimga boʻlinadi")
+    text = re.sub(r"\s:\s", " boʻlinadi ", text)                       # hajm = doza : konsentratsiya
+    text = re.sub(r"~\s*", "taxminan ", text)
+    # "+2...+8 °C da" -> "plyus 2 dan plyus 8 gradusgacha boʻlgan haroratda"
+    text = re.sub(r"\+(\d+)\s*\.\.\.\s*\+(\d+)\s*°C\s+da\b", r"plyus \1 dan plyus \2 gradusgacha boʻlgan haroratda", text)
+    text = re.sub(r"\+(\d+)\s*\.\.\.\s*\+(\d+)\s*°C", r"plyus \1 dan plyus \2 gradus", text)
+    text = re.sub(r"\+(\d+)\s*\.\.\.\s*\+(\d+)", r"plyus \1 dan plyus \2 gacha", text)
+    text = text.replace('"+" belgisi', "plyus belgisi").replace("«+", "«plyus ")
+    text = re.sub(r"№\s*(\d+)", r"raqam \1", text)
+    text = text.replace("TB/ml", "taʼsir birligi millilitrda")
+    # birliklar (raqam yoki qavsdan keyin)
+    for k in sorted(_UNIT, key=len, reverse=True):
+        text = re.sub(rf"(?<=[\d)\s])\s*{re.escape(k)}(?![{L}\d])", " " + _UNIT[k], text) if k.startswith("°") else \
+               re.sub(rf"(?<=[\d)])\s*{re.escape(k)}(?![{L}\d])|(?<=\d )\s*{re.escape(k)}(?![{L}\d])|(?<=\()(?={re.escape(k)}\))", 
+                      lambda m, v=_UNIT[k]: (" " + v) if m.group(0) else "", text)
+    text = re.sub(r"\b(gradus|foiz|millilitr|milligramm|mikrogramm|kilogramm|gramm|litr|santimetr|millimetr|millimol litr|gramm litr)\s+(dan|da|ga|gacha|ni|ning|li|lik|gi)\b",
+                  r"\1\2", text)
+    text = re.sub(rf"\((ml|mg|kg|sm|mm)\)", lambda m: "(" + _UNIT[m.group(1)] + ")", text)
+    text = re.sub(rf"(?<![{L}])(ml|mg|kg)(?= li\b)", lambda m: _UNIT[m.group(1)], text)
+    # foiz
+    text = re.sub(r"\s*%\s*li\b", " foizli", text)
+    text = re.sub(r"\s*%\s?(dan|da|ga|gacha|ni|ning|lik|gi)\b", r" foiz\1", text)
+    text = re.sub(r"\s*%", " foiz", text)
+    # tenglik
+    text = re.sub(r"\s*=\s*", " teng ", text)
+    # kasrlar: 2/3 -> uchdan ikki; bosim 140/90 -> 140 ga 90; 058/u -> 058 u
+    text = re.sub(r"(\d+)/[uU]\b", r"\1 u", text)
+    def _slash(m):
+        a, b = m.group(1), m.group(2)
+        if a.isdigit() and b.isdigit() and int(a) < int(b) <= 10:
+            return f"{num_words(int(b))}dan {num_words(int(a))}"
+        return f"{a} ga {b}"
+    text = re.sub(r"(\d+(?:–\d+)?)/(\d+(?:–\d+)?)", _slash, text)
+    text = re.sub(r"(?<=\d)/daq\b", " daqiqasiga", text)
+    # so'z/so'z -> "so'z yoki so'z"; ajratuvchi " / " -> pauza
+    text = text.replace("va/yoki", "va yoki")
+    text = re.sub(rf"(?<=[{L}\d])/(?=[{L}])", " yoki ", text)
+    text = re.sub(r"\s+/\s+", ", ", text)
+    # o'nli kasr: 36,5 -> o'ttiz olti butun o'ndan besh
+    text = re.sub(r"(?<![\d,])(\d+),(\d{1,3})(?![\d])", _dec, text)
+    # rim raqamlari: "II daraja" -> "ikkinchi daraja", "A(II)" -> "A ikkinchi"
+    def _rom(m):
+        r, suf = m.group(1), m.group(2) or ""
+        return ordinal_words(_ROMAN[r]) + ((" " + suf) if suf else "")
+    text = re.sub(rf"(?<![{L}\d-])(I|V|X)(?=\s*(?:,\s*II\b|daraja|bosqich|guruh|tur\b|—|\())", lambda m: ordinal_words(_ROMAN[m.group(1)]), text)
+    text = re.sub(rf"(?<![{L}\d-])(II|III|IV|VI|VII|VIII|IX|XI|XII|(?<=\()I|(?<=\()V|(?<=\()X)(?:(?<=III)([AB]))?(?![{L}\d-])", _rom, text)
+    text = re.sub(r"\(\s*(\w+inchi|\w+nchi)\s*\)", r" \1", text)            # A(ikkinchi) -> A ikkinchi
+    # o'zbekcha qisqartmalar
+    for k in sorted(_UZ_ACR, key=len, reverse=True):
+        text = re.sub(rf"(?<![{L}\d]){re.escape(k)}(?:[ʼ'](?=[a-z])|(?=[a-z])|(?![{L}\d]))", lambda m, v=_UZ_ACR[k]: v, text)
+    return text
+
+
 def speak_norm(text):
     # uzunroq kalitlar birinchi (HTTPS -> HTTP dan oldin)
     for k in sorted(SPEAK_LEXICON, key=len, reverse=True):
@@ -100,8 +185,10 @@ def speak_norm(text):
     text = re.sub(r"(?<=\s)\+(?=\s)", "plyus", text)          # Ctrl + N
     # tugma harflari inglizcha nomi bilan: "Kontrol plyus N" -> "Kontrol plyus En"
     text = re.sub(r"(?<=plyus )([A-Z])(?![A-Za-z\d])", lambda m: _EN_LETTER[m.group(1)], text)
-    text = re.sub(r"\s*→\s*", ", keyin ", text)                # Fayl → Yaratish
+    text = re.sub(r"\s*[→↔]\s*", ", ", text)                  # Fayl → Yaratish: qisqa pauza
     text = re.sub(r"^\s*@\s*$", "kuchukcha, yaʼni at belgisi", text)
+    text = re.sub(r"^\s*=\s*$", "teng belgisi", text)
+    text = med_norm(text)
     # "2022-yil", "1-stol", "3-kunida" -> tartib son ("ikki ming yigirma ikkinchi yil")
     # "2-3-kunida" -> "ikki-uchinchi kunida"
     text = re.sub(rf"(?<![\d{_LETTER}])(\d{{1,4}})-(\d{{1,4}})-(?=[{_LETTER}])",
