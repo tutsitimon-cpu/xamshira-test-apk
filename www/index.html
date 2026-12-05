@@ -3268,6 +3268,60 @@ function referralShareText(){
 }
 
 let lastBackPressTime = 0;
+// ===================== TELEGRAM MINI APP =====================
+// Ilova @TibbiyYordamchiUZ_bot ichida (Telegram Mini App) ochilganda: orqaga tugmasi, to'liq ekran,
+// tashqi havolalarni Telegram orqali ochish. Boshqa joylarda (APK, brauzer) bu qism hech narsa qilmaydi.
+const IN_TELEGRAM = /tgWebAppData|tgWebAppVersion|tgWebAppPlatform/.test(location.hash + location.search);
+function tgApp(){ return (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null; }
+function tgBackStep(){
+  if(state.showPaywall){ state.showPaywall=false; render(); return; }
+  if(state.aiShowPaywall){ state.aiShowPaywall=false; render(); return; }
+  if(state.examShowPaywall){ state.examShowPaywall=false; render(); return; }
+  if(state.showCodeInput){ state.showCodeInput=false; render(); return; }
+  if(state.examActive){ if(confirm(t().exam_cancel_confirm)) cancelExam(); return; }
+  if(state.screen === 'listen'){ state.screen='toifa'; render(); return; }
+  if(state.screen === 'calculators' && tools.tab){ closeTool(); return; }
+  if(state.screen !== 'home' && state.screen !== 'pin_lock'){ goHome(); return; }
+}
+function tgSync(){
+  const W = tgApp(); if(!W || !W.BackButton) return;
+  try{
+    const atRoot = (state.screen === 'home' || state.screen === 'pin_lock') && !state.showPaywall && !state.aiShowPaywall && !state.examShowPaywall;
+    if(atRoot) W.BackButton.hide(); else W.BackButton.show();
+  }catch(e){}
+}
+function setupTelegram(){
+  if(!IN_TELEGRAM) return;
+  document.documentElement.classList.add('in-telegram');
+  const sc = document.createElement('script');
+  sc.src = 'https://telegram.org/js/telegram-web-app.js';
+  sc.onload = ()=>{
+    const W = tgApp(); if(!W) return;
+    try{ W.ready(); W.expand(); }catch(e){}
+    try{ W.setHeaderColor && W.setHeaderColor('#0b1020'); W.setBackgroundColor && W.setBackgroundColor('#0b1020'); }catch(e){}
+    try{ W.BackButton.onClick(tgBackStep); }catch(e){}
+    // Tashqi havolalar (ATMOS to'lov sahifasi, DMED qo'llanma, yangiliklar) Telegram ichki brauzerida ochiladi
+    const nativeOpen = window.open.bind(window);
+    window.open = function(url, target, features){
+      try{
+        const u = String(url || '');
+        if(u.indexOf('tg://resolve?domain=') === 0){ W.openTelegramLink('https://t.me/' + u.split('domain=')[1]); return null; }
+        if(u.indexOf('tg://msg?text=') === 0){ W.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent('https://t.me/' + SUPPORT_BOT_USERNAME) + '&text=' + u.split('text=')[1]); return null; }
+        if(u.indexOf('market://') === 0){ W.openLink('https://play.google.com/store/apps/details?id=uz.xamshira.test'); return null; }
+        if(/^https?:\/\//.test(u)){ W.openLink(u); return null; }
+      }catch(e){}
+      return nativeOpen(url, target, features);
+    };
+    tgSync();
+  };
+  document.head.appendChild(sc);
+  // har render'dan keyin Telegram orqaga tugmasini yangilaymiz
+  const baseRender = render;
+  render = function(){ const r = baseRender.apply(this, arguments); tgSync(); return r; };
+}
+setupTelegram();
+// ===================== /TELEGRAM MINI APP =====================
+
 function setupBackButton(){
   if(!window.Capacitor || !window.Capacitor.Plugins || !window.Capacitor.Plugins.App) return; // brauzer preview'da mavjud emas
   const { App } = window.Capacitor.Plugins;
