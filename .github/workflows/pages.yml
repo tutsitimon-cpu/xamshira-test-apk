@@ -25,6 +25,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: To'liq versiya ekanini tekshirish
         run: grep -q "const PLAY_BUILD = false;" www/index.html
+      - name: Veb versiya raqamini yozish (Telegram keshini yangilash uchun)
+        run: |
+          echo "${GITHUB_SHA}" > www/web-build.txt
+          sed -i "s/__WEB_BUILD__/${GITHUB_SHA}/" www/index.html
+          grep -q "${GITHUB_SHA}" www/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
