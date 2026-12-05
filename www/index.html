@@ -431,8 +431,11 @@
 const SPECIALTY_DATA_CACHE = {};
 const ORAL_SPECIALTIES = ['hamshiralik-ishi', 'hamshiralik-patronaj', 'akt-xodimi'];
 // Bepul yo'nalishlar: obunasiz ham to'liq ochiq (bepul limitni sarflamaydi)
-const FREE_SPECIALTIES = ['akt-xodimi']; // og'zaki savollar banki umumiy (toifa bo'yicha)
-const SPECIALTY_COUNTS = { 'akt-xodimi': 60, 'hamshiralik-ishi': 422, 'hamshiralik-patronaj': 377, 'sanepid-parazitolog': 487, 'rentgen-laborant': 432 }; // faqat ko'rsatish uchun, tez
+const FREE_SPECIALTIES = ['akt-xodimi', 'dmed-savodxonlik'];
+// Toifasiz yo'nalishlar: kirganda darhol 20 tadan test, "Davom etish" — keyingi yangi 20 ta
+const ROUND_SPECIALTIES = ['akt-xodimi', 'dmed-savodxonlik'];
+const ROUND_SIZE = 20; // og'zaki savollar banki umumiy (toifa bo'yicha)
+const SPECIALTY_COUNTS = { 'akt-xodimi': 60, 'dmed-savodxonlik': 57, 'hamshiralik-ishi': 422, 'hamshiralik-patronaj': 377, 'sanepid-parazitolog': 487, 'rentgen-laborant': 432 }; // faqat ko'rsatish uchun, tez
 
 async function loadSpecialtyData(key){
   if(SPECIALTY_DATA_CACHE[key]) return SPECIALTY_DATA_CACHE[key];
@@ -466,6 +469,39 @@ const PAT_ORAL = {
 };
 // Tibbiyot muassasalari AKT xodimlari uchun og'zaki savollar (bepul)
 const AKT_ORAL = JSON.parse(document.getElementById('oral-data-akt').textContent);
+// ---- Toifasiz bo'limlar: 20 tadan test, har safar keyingi yangi 20 ta ----
+const RT = {
+  uz_lat:{ next:"Davom etish — keyingi 20 ta test", range:"{a}–{b}-savollar (jami {n} ta)", done:"Barcha savollar ishlab chiqildi! Endi boshidan qaytadan boshlanadi.", aktTitle:"AKT savodxonligi", dmedTitle:"Kompyuter savodxonligi va DMED", sub:"Toifasiz · 20 tadan test · bepul" },
+  uz_cyr:{ next:"Давом этиш — кейинги 20 та тест", range:"{a}–{b}-саволлар (жами {n} та)", done:"Барча саволлар ишлаб чиқилди! Энди бошидан қайтадан бошланади.", aktTitle:"АКТ саводхонлиги", dmedTitle:"Компьютер саводхонлиги ва DMED", sub:"Тоифасиз · 20 тадан тест · бепул" },
+  ru:{ next:"Продолжить — следующие 20 тестов", range:"Вопросы {a}–{b} (всего {n})", done:"Все вопросы пройдены! Начинаем сначала.", aktTitle:"ИКТ-грамотность", dmedTitle:"Компьютерная грамотность и DMED", sub:"Без категорий · по 20 тестов · бесплатно" },
+  en:{ next:"Continue — next 20 questions", range:"Questions {a}–{b} (of {n})", done:"All questions done! Starting again from the beginning.", aktTitle:"ICT literacy", dmedTitle:"Computer literacy & DMED", sub:"No categories · 20 at a time · free" },
+};
+function RTX(k){ return (RT[state.lang] || RT.uz_lat)[k]; }
+function roundKey(sk){ return 'round_cursor_' + sk; }
+async function startRound(sk){
+  state.activeSpecialtyKey = sk; state.specialtyGroup = 'akt';
+  state.toifa = TOIFA[0];
+  state.mode = 'test'; state.qIndex = 0; state.score = 0; state.wrongCount = 0;
+  state.selectedOpt = null; state.showPaywall = false; state.quizLoadError = false;
+  state.quizLoading = true; state.screen = 'quiz'; state.roundSk = sk; state.roundWrapped = false; state.roundSaved = false;
+  render();
+  try{
+    const pool = await loadSpecialtyData(sk);
+    let cur = parseInt(await storageGet(roundKey(sk)) || '0', 10) || 0;
+    if(cur >= pool.length){ cur = 0; state.roundWrapped = true; }
+    state.roundFrom = cur;
+    state.quizQuestions = pool.slice(cur, cur + ROUND_SIZE);
+    state.roundTotal = pool.length;
+  }catch(e){ state.quizLoadError = true; state.quizQuestions = []; }
+  state.quizLoading = false;
+  render();
+}
+// Round tugaganda: kursorni keyingi 20 taga suramiz (natija ekrani ochilganda bir marta)
+function finishRoundOnce(){
+  if(!state.roundSk || state.roundSaved) return;
+  state.roundSaved = true;
+  storageSet(roundKey(state.roundSk), String(state.roundFrom + state.quizQuestions.length));
+}
 function freeSectionLabel(){
   return ({uz_lat:"Bepul bo'lim — cheklovsiz", uz_cyr:"Бепул бўлим — чекловсиз", ru:"Бесплатный раздел — без ограничений", en:"Free section — no limits"})[state.lang] || "Bepul bo'lim — cheklovsiz";
 }
@@ -482,6 +518,7 @@ function toifaOral(tf){
 const SPECIALTIES = [
   { key:'hamshiralik-ishi', name:"Hamshiralik ishi", available:true, group:'orta' },
   { key:'akt-xodimi', name:"AKT xodimlari (tibbiyot muassasalari)", available:true, group:'akt' },
+  { key:'dmed-savodxonlik', name:"Kompyuter savodxonligi va DMED", available:true, group:'akt' },
   { key:'oliy-hamshiralik', name:"Oliy hamshiralik ishi", available:false, group:'orta' },
   { key:'davolash-ishi', name:"Davolash ishi", available:false, group:'orta' },
   { key:'akusherlik-ishi', name:"Akusherlik ishi", available:false, group:'orta' },
@@ -812,6 +849,7 @@ function recordExam(n, c, sec){
   saveProgress();
 }
 async function startMistakeReview(){
+  state.roundSk = null;
   if(!state.toifa) state.toifa = TOIFA[0];
   state.mode = 'test'; state.qIndex = 0; state.score = 0; state.wrongCount = 0;
   state.selectedOpt = null; state.showPaywall = false; state.quizLoadError = false;
@@ -1531,6 +1569,7 @@ function shuffle(arr){
 }
 
 async function startQuiz(toifa, mode){
+  state.roundSk = null;
   state.toifa = toifa; state.mode = mode; state.qIndex = 0; state.score = 0; state.wrongCount = 0;
   state.selectedOpt = null; state.showPaywall = false; state.oralOpenId = null; state.oralSearch='';
   if(mode === 'ogzaki'){ state.screen = 'quiz'; render(); return; }
@@ -1767,15 +1806,25 @@ function renderLavozim(root){
 
   { // AKT xodimlari — bepul bo'lim
     const AK = ({uz_lat:["AKT xodimlari","Tibbiyot muassasalari uchun · bepul"], uz_cyr:["АКТ ходимлари","Тиббиёт муассасалари учун · бепул"], ru:["Специалисты ИКТ","Для медучреждений · бесплатно"], en:["IT (ICT) staff","For medical facilities · free"]})[state.lang] || ["AKT xodimlari","Tibbiyot muassasalari uchun · bepul"];
-    const aktCard = el('div',{class:'ticket', style:tierBadgeStyle('--grad-1'), onclick:()=>{ state.specialtyGroup = 'akt'; state.activeSpecialtyKey = 'akt-xodimi'; goToifalar(); }});
+    const aktCard = el('div',{class:'ticket', style:tierBadgeStyle('--grad-1'), onclick:()=>{ state.roundSaved = false; startRound('akt-xodimi'); }});
     const aktBadge = el('div',{class:'badge', html:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'});
     aktCard.appendChild(aktBadge);
     const aktBody = el('div',{class:'ticket-body'});
-    const aktTitle = el('div',{class:'ticket-title'}); aktTitle.appendChild(txt(AK[0])); aktBody.appendChild(aktTitle);
-    const aktSub = el('div',{class:'ticket-sub'}); aktSub.appendChild(txt(AK[1])); aktBody.appendChild(aktSub);
+    const aktTitle = el('div',{class:'ticket-title'}); aktTitle.appendChild(txt(RTX('aktTitle'))); aktBody.appendChild(aktTitle);
+    const aktSub = el('div',{class:'ticket-sub'}); aktSub.appendChild(txt(RTX('sub'))); aktBody.appendChild(aktSub);
     aktCard.appendChild(aktBody);
     const aktChev = el('div',{class:'chev'}); aktChev.appendChild(txt('›')); aktCard.appendChild(aktChev);
     content.appendChild(aktCard);
+
+    // Kompyuter savodxonligi va DMED — bepul, toifasiz
+    const dmCard = el('div',{class:'ticket', style:tierBadgeStyle('--grad-2'), onclick:()=>{ state.roundSaved = false; startRound('dmed-savodxonlik'); }});
+    const dmBadge = el('div',{class:'badge'}); dmBadge.appendChild(txt('💻')); dmCard.appendChild(dmBadge);
+    const dmBody = el('div',{class:'ticket-body'});
+    const dmTitle = el('div',{class:'ticket-title'}); dmTitle.appendChild(txt(RTX('dmedTitle'))); dmBody.appendChild(dmTitle);
+    const dmSub = el('div',{class:'ticket-sub'}); dmSub.appendChild(txt(RTX('sub'))); dmBody.appendChild(dmSub);
+    dmCard.appendChild(dmBody);
+    const dmChev = el('div',{class:'chev'}); dmChev.appendChild(txt('›')); dmCard.appendChild(dmChev);
+    content.appendChild(dmCard);
   }
 
   root.appendChild(content);
@@ -3062,7 +3111,7 @@ function renderResult(root){
   const label = el('div',{class:'result-label'}); label.appendChild(txt(t().result_title)); hero.appendChild(label);
   const score = el('div',{class:'result-score'}); score.appendChild(txt(`${state.score}/${state.quizQuestions.length}`)); hero.appendChild(score);
   content.appendChild(hero);
-  if(state.mode === 'test' && state.toifa){
+  if(state.mode === 'test' && state.toifa && !state.roundSk){
     const poolKey = `${state.activeSpecialtyKey}:${state.toifa.key}`;
     const seenMap = state.seenQuestions[poolKey] || {};
     const seenCount = Object.keys(seenMap).length;
@@ -3092,6 +3141,16 @@ function renderResult(root){
     if(mc > 0){
       const mb = el('button',{class:'next-btn', onclick:startMistakeReview}); mb.appendChild(txt('🧩 ' + PT('res_mist').replace('{n}', mc)));
       content.appendChild(mb);
+    }
+    if(state.roundSk && ROUND_SPECIALTIES.includes(state.activeSpecialtyKey)){
+      finishRoundOnce();
+      const info = el('div',{style:'text-align:center; font-size:12.5px; opacity:0.7; margin:4px 0 10px;'});
+      info.appendChild(txt(RTX('range').replace('{a}', state.roundFrom + 1).replace('{b}', state.roundFrom + state.quizQuestions.length).replace('{n}', state.roundTotal)));
+      content.appendChild(info);
+      if(state.roundWrapped){ const w = el('div',{style:'text-align:center; font-size:12.5px; color:var(--accent); margin-bottom:10px;'}); w.appendChild(txt(RTX('done'))); content.appendChild(w); }
+      const nb = el('button',{class:'next-btn', onclick:()=>{ const sk = state.roundSk; state.roundSaved = false; startRound(sk); }});
+      nb.appendChild(txt('▶ ' + RTX('next')));
+      content.appendChild(nb);
     }
     const pb = el('button',{class:'restart-btn', onclick:openProgress}); pb.appendChild(txt('📊 ' + PT('res_progress')));
     content.appendChild(pb);
