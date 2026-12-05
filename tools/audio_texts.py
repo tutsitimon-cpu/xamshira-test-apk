@@ -31,7 +31,36 @@ def clean_lines(text):
 
 # --- Talaffuzni to'g'rilash (faqat ovoz uchun; ekrandagi matn o'zgarmaydi) ---
 # Qisqartmalar: TTS ularni noto'g'ri o'qiydi (masalan DMED -> "Demed")
-SPEAK_LEXICON = {"DMED": "Dimed"}
+SPEAK_LEXICON = {
+    "DMED": "Dimed", "dmed": "dimed",
+    # fayl kengaytmalari
+    ".docx": "nuqta dok-iks", ".xlsx": "nuqta iks-el-es-iks", ".pptx": "nuqta pi-pi-ti-iks",
+    # dasturlar va xizmatlar
+    "PowerPointʼda": "Pauerpointda", "PowerPoint": "Pauerpoint", "Microsoft": "Maykrosoft",
+    "Word": "Vord", "Excel": "Eksel", "Windows": "Vindous", "Google": "Gugl", "Chrome": "Xrom",
+    "Drive": "Drayv", "YouTube": "Yutub", "Ethernet": "Ezernet", "Firewall": "Fayrvol",
+    "Ransomware": "Rensomver", "Big Data": "Big Deyta", "Shut down": "Shat daun",
+    "Bold": "Bould", "Italic": "Italik", "Underline": "Anderlayn", "AVERAGE": "Everij", "SUM": "Sam",
+    "Ctrl": "Kontrol", "Win": "Vin", "MyID": "May Ay-Di", "MyGov": "May Gov",
+    "IaaS": "Ays", "PaaS": "Pas", "SaaS": "Sas",
+    # inglizcha qisqartmalar (IT sohasida shunday o'qiladi)
+    "HTTPS": "Eych-Ti-Ti-Pi-Es", "HTTP": "Eych-Ti-Ti-Pi", "DHCP": "Di-Eych-Si-Pi", "DNS": "Di-En-Es",
+    "IPv4": "Ay-Pi versiya toʻrt", "IPv6": "Ay-Pi versiya olti", "IP": "Ay-Pi", "URL": "Yu-Ar-El",
+    "VPN": "Vi-Pi-En", "LAN": "Lan", "WAN": "Van", "SSD": "Es-Es-Di", "SSH": "Es-Es-Eych",
+    "TCP": "Ti-Si-Pi", "UDP": "Yu-Di-Pi", "MAC": "Mak", "RAID": "Reyd", "RDP": "Ar-Di-Pi",
+    "UPS": "Yu-Pi-Es", "UTP": "Yu-Ti-Pi", "LTE": "El-Ti-I", "4G": "Fo Ji", "5G": "Fayv Ji",
+    "2FA": "Tu-Ef-Ey", "OSI": "O-Es-Ay", "CIA": "Si-Ay-Ey", "FTTH": "Ef-Ti-Ti-Eych", "FTTx": "Ef-Ti-Ti-Iks",
+    "xDSL": "Iks-Di-Es-El", "NAS": "Nas", "IEEE": "Ay-Tripl-I", "SMS": "Es-Em-Es", "IT": "Ay-Ti", "ID": "Ay-Di",
+    "F5": "Ef besh", "B3": "Bi uch",
+    "Cat5e": "Ket besh-i", "Cat6": "Ket olti",
+    # domenlar
+    "my.gov.uz": "may nuqta gov nuqta uz", "data.egov.uz": "deyta nuqta igov nuqta uz",
+    "docs.dmed.uz": "doks nuqta dimed nuqta uz", "edo.ijro.uz": "edo nuqta ijro nuqta uz", "lex.uz": "leks nuqta uz",
+}
+
+_EN_LETTER = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    ["Ey", "Bi", "Si", "Di", "I", "Ef", "Ji", "Eych", "Ay", "Jey", "Key", "El", "Em", "En", "O", "Pi",
+     "Kyu", "Ar", "Es", "Ti", "Yu", "Vi", "Dabl-yu", "Iks", "Vay", "Zed"]))
 
 _UNITS = ["", "bir", "ikki", "uch", "toʻrt", "besh", "olti", "yetti", "sakkiz", "toʻqqiz"]
 _TENS = ["", "oʻn", "yigirma", "oʻttiz", "qirq", "ellik", "oltmish", "yetmish", "sakson", "toʻqson"]
@@ -63,8 +92,16 @@ _LETTER = "A-Za-zʻʼ'"
 
 
 def speak_norm(text):
-    for k, v in SPEAK_LEXICON.items():
-        text = re.sub(rf"(?<![{_LETTER}]){k}(?![{_LETTER}])", v, text)
+    # uzunroq kalitlar birinchi (HTTPS -> HTTP dan oldin)
+    for k in sorted(SPEAK_LEXICON, key=len, reverse=True):
+        # "Wordʼda" -> "Vordda" (qo'shimchadan oldingi tutuq belgisi olib tashlanadi)
+        text = re.sub(rf"(?<![{_LETTER}\d.]){re.escape(k)}(?:[ʼ'](?=[a-z])|(?![{_LETTER}\d]))",
+                      lambda m, v=SPEAK_LEXICON[k]: v, text)
+    text = re.sub(r"(?<=\s)\+(?=\s)", "plyus", text)          # Ctrl + N
+    # tugma harflari inglizcha nomi bilan: "Kontrol plyus N" -> "Kontrol plyus En"
+    text = re.sub(r"(?<=plyus )([A-Z])(?![A-Za-z\d])", lambda m: _EN_LETTER[m.group(1)], text)
+    text = re.sub(r"\s*→\s*", ", keyin ", text)                # Fayl → Yaratish
+    text = re.sub(r"^\s*@\s*$", "kuchukcha, yaʼni at belgisi", text)
     # "2022-yil", "1-stol", "3-kunida" -> tartib son ("ikki ming yigirma ikkinchi yil")
     # "2-3-kunida" -> "ikki-uchinchi kunida"
     text = re.sub(rf"(?<![\d{_LETTER}])(\d{{1,4}})-(\d{{1,4}})-(?=[{_LETTER}])",
