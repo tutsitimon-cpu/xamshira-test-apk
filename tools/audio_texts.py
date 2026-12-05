@@ -51,11 +51,16 @@ SPEAK_LEXICON = {
     "UPS": "Yu-Pi-Es", "UTP": "Yu-Ti-Pi", "LTE": "El-Ti-I", "4G": "Fo Ji", "5G": "Fayv Ji",
     "2FA": "Tu-Ef-Ey", "OSI": "O-Es-Ay", "CIA": "Si-Ay-Ey", "FTTH": "Ef-Ti-Ti-Eych", "FTTx": "Ef-Ti-Ti-Iks",
     "xDSL": "Iks-Di-Es-El", "NAS": "Nas", "IEEE": "Ay-Tripl-I", "SMS": "Es-Em-Es", "IT": "Ay-Ti", "ID": "Ay-Di",
+    "F5": "Ef besh", "B3": "Bi uch",
     "Cat5e": "Ket besh-i", "Cat6": "Ket olti",
     # domenlar
     "my.gov.uz": "may nuqta gov nuqta uz", "data.egov.uz": "deyta nuqta igov nuqta uz",
     "docs.dmed.uz": "doks nuqta dimed nuqta uz", "edo.ijro.uz": "edo nuqta ijro nuqta uz", "lex.uz": "leks nuqta uz",
 }
+
+_EN_LETTER = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    ["Ey", "Bi", "Si", "Di", "I", "Ef", "Ji", "Eych", "Ay", "Jey", "Key", "El", "Em", "En", "O", "Pi",
+     "Kyu", "Ar", "Es", "Ti", "Yu", "Vi", "Dabl-yu", "Iks", "Vay", "Zed"]))
 
 _UNITS = ["", "bir", "ikki", "uch", "toʻrt", "besh", "olti", "yetti", "sakkiz", "toʻqqiz"]
 _TENS = ["", "oʻn", "yigirma", "oʻttiz", "qirq", "ellik", "oltmish", "yetmish", "sakson", "toʻqson"]
@@ -89,8 +94,13 @@ _LETTER = "A-Za-zʻʼ'"
 def speak_norm(text):
     # uzunroq kalitlar birinchi (HTTPS -> HTTP dan oldin)
     for k in sorted(SPEAK_LEXICON, key=len, reverse=True):
-        text = re.sub(rf"(?<![{_LETTER}\d.]){re.escape(k)}(?![{_LETTER}\d])", SPEAK_LEXICON[k], text)
+        # "Wordʼda" -> "Vordda" (qo'shimchadan oldingi tutuq belgisi olib tashlanadi)
+        text = re.sub(rf"(?<![{_LETTER}\d.]){re.escape(k)}(?:[ʼ'](?=[a-z])|(?![{_LETTER}\d]))",
+                      lambda m, v=SPEAK_LEXICON[k]: v, text)
     text = re.sub(r"(?<=\s)\+(?=\s)", "plyus", text)          # Ctrl + N
+    # tugma harflari inglizcha nomi bilan: "Kontrol plyus N" -> "Kontrol plyus En"
+    text = re.sub(r"(?<=plyus )([A-Z])(?![A-Za-z\d])", lambda m: _EN_LETTER[m.group(1)], text)
+    text = re.sub(r"\s*→\s*", ", keyin ", text)                # Fayl → Yaratish
     text = re.sub(r"^\s*@\s*$", "kuchukcha, yaʼni at belgisi", text)
     # "2022-yil", "1-stol", "3-kunida" -> tartib son ("ikki ming yigirma ikkinchi yil")
     # "2-3-kunida" -> "ikki-uchinchi kunida"
