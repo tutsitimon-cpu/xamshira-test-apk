@@ -1,6 +1,26 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
+<script>
+// Veb (Telegram Mini App) versiyasi: eski nusxa keshda qolib ketmasligi uchun yangi versiyani tekshiradi.
+// __WEB_BUILD__ GitHub Pages'ga chiqarishda commit SHA bilan almashtiriladi; APK'da o'zgarmaydi va tekshiruv o'tkazib yuboriladi.
+(function(){
+  var B = '__WEB_BUILD__';
+  if (B.indexOf('__') === 0 || location.protocol.indexOf('http') !== 0) return;
+  try {
+    fetch('web-build.txt?t=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.text() : ''; })
+      .then(function(v){
+        v = (v || '').trim();
+        if (!v || v === B) return;
+        var u = new URL(location.href);
+        if (u.searchParams.get('v') === v) return; // bir marta urinib ko'rilgan — qayta-qayta yuklamaslik
+        u.searchParams.set('v', v);
+        location.replace(u.toString());
+      }).catch(function(){});
+  } catch(e) {}
+})();
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Tibbiy Yordamchi</title>
