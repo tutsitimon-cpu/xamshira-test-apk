@@ -3,7 +3,8 @@
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import dmed_src as S
-from translit import cyr, norm_lat
+from translit import cyr_safe, norm_lat
+
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -18,7 +19,7 @@ for i, (q, opts, ci, qr, optr, qe, opte) in enumerate(S.TESTS, 1):
             arr[ci], arr[t] = arr[t], arr[ci]
         ci = t
     tests.append({"id": i, "correct_index": ci,
-                  "uz_cyr": {"q": cyr(q), "opts": [cyr(o) for o in opts]},
+                  "uz_cyr": {"q": cyr_safe(q), "opts": [cyr_safe(o) for o in opts]},
                   "uz_lat": {"q": norm_lat(q), "opts": [norm_lat(o) for o in opts]},
                   "ru": {"q": qr, "opts": optr},
                   "en": {"q": qe, "opts": opte}})

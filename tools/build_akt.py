@@ -3,7 +3,7 @@
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import akt_src as S
-from translit import cyr, norm_lat
+from translit import cyr_safe as cyr, norm_lat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
