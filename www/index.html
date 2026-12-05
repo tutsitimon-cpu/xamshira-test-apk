@@ -471,10 +471,10 @@ const PAT_ORAL = {
 const AKT_ORAL = JSON.parse(document.getElementById('oral-data-akt').textContent);
 // ---- Toifasiz bo'limlar: 20 tadan test, har safar keyingi yangi 20 ta ----
 const RT = {
-  uz_lat:{ next:"Davom etish — keyingi 20 ta test", range:"{a}–{b}-savollar (jami {n} ta)", done:"Barcha savollar ishlab chiqildi! Endi boshidan qaytadan boshlanadi.", aktTitle:"AKT savodxonligi", dmedTitle:"Kompyuter savodxonligi va DMED", sub:"Toifasiz · 20 tadan test · bepul" },
-  uz_cyr:{ next:"Давом этиш — кейинги 20 та тест", range:"{a}–{b}-саволлар (жами {n} та)", done:"Барча саволлар ишлаб чиқилди! Энди бошидан қайтадан бошланади.", aktTitle:"АКТ саводхонлиги", dmedTitle:"Компьютер саводхонлиги ва DMED", sub:"Тоифасиз · 20 тадан тест · бепул" },
-  ru:{ next:"Продолжить — следующие 20 тестов", range:"Вопросы {a}–{b} (всего {n})", done:"Все вопросы пройдены! Начинаем сначала.", aktTitle:"ИКТ-грамотность", dmedTitle:"Компьютерная грамотность и DMED", sub:"Без категорий · по 20 тестов · бесплатно" },
-  en:{ next:"Continue — next 20 questions", range:"Questions {a}–{b} (of {n})", done:"All questions done! Starting again from the beginning.", aktTitle:"ICT literacy", dmedTitle:"Computer literacy & DMED", sub:"No categories · 20 at a time · free" },
+  uz_lat:{ listen:"Eshitib o'rganish", next:"Davom etish — keyingi 20 ta test", range:"{a}–{b}-savollar (jami {n} ta)", done:"Barcha savollar ishlab chiqildi! Endi boshidan qaytadan boshlanadi.", aktTitle:"AKT savodxonligi", dmedTitle:"Kompyuter savodxonligi va DMED", sub:"Toifasiz · 20 tadan test · bepul" },
+  uz_cyr:{ listen:"Эшитиб ўрганиш", next:"Давом этиш — кейинги 20 та тест", range:"{a}–{b}-саволлар (жами {n} та)", done:"Барча саволлар ишлаб чиқилди! Энди бошидан қайтадан бошланади.", aktTitle:"АКТ саводхонлиги", dmedTitle:"Компьютер саводхонлиги ва DMED", sub:"Тоифасиз · 20 тадан тест · бепул" },
+  ru:{ listen:"Слушать", next:"Продолжить — следующие 20 тестов", range:"Вопросы {a}–{b} (всего {n})", done:"Все вопросы пройдены! Начинаем сначала.", aktTitle:"ИКТ-грамотность", dmedTitle:"Компьютерная грамотность и DMED", sub:"Без категорий · по 20 тестов · бесплатно" },
+  en:{ listen:"Listen", next:"Continue — next 20 questions", range:"Questions {a}–{b} (of {n})", done:"All questions done! Starting again from the beginning.", aktTitle:"ICT literacy", dmedTitle:"Computer literacy & DMED", sub:"No categories · 20 at a time · free" },
 };
 function RTX(k){ return (RT[state.lang] || RT.uz_lat)[k]; }
 function roundKey(sk){ return 'round_cursor_' + sk; }
@@ -502,6 +502,20 @@ function finishRoundOnce(){
   state.roundSaved = true;
   storageSet(roundKey(state.roundSk), String(state.roundFrom + state.quizQuestions.length));
 }
+// Toifasiz bo'lim testlarini ovozli tinglash (savol + to'g'ri javob)
+async function openListenFor(sk){
+  state.activeSpecialtyKey = sk; state.specialtyGroup = 'akt'; state.toifa = TOIFA[0]; state.roundSk = null;
+  try{ await loadSpecialtyData(sk); }catch(e){}
+  listen.source = 'test';
+  openListen();
+}
+function listenChip(sk){
+  const b = el('div',{style:'display:inline-block; margin-top:8px; padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; background:rgba(45,212,191,0.15); color:var(--accent); cursor:pointer;',
+    onclick:(e)=>{ e.stopPropagation(); openListenFor(sk); }});
+  b.appendChild(txt('🎧 ' + RTX('listen')));
+  return b;
+}
+function listenBackScreen(){ return ROUND_SPECIALTIES.includes(state.activeSpecialtyKey) ? 'lavozim' : 'toifa'; }
 function freeSectionLabel(){
   return ({uz_lat:"Bepul bo'lim — cheklovsiz", uz_cyr:"Бепул бўлим — чекловсиз", ru:"Бесплатный раздел — без ограничений", en:"Free section — no limits"})[state.lang] || "Bepul bo'lim — cheklovsiz";
 }
@@ -1812,6 +1826,7 @@ function renderLavozim(root){
     const aktBody = el('div',{class:'ticket-body'});
     const aktTitle = el('div',{class:'ticket-title'}); aktTitle.appendChild(txt(RTX('aktTitle'))); aktBody.appendChild(aktTitle);
     const aktSub = el('div',{class:'ticket-sub'}); aktSub.appendChild(txt(RTX('sub'))); aktBody.appendChild(aktSub);
+    aktBody.appendChild(listenChip('akt-xodimi'));
     aktCard.appendChild(aktBody);
     const aktChev = el('div',{class:'chev'}); aktChev.appendChild(txt('›')); aktCard.appendChild(aktChev);
     content.appendChild(aktCard);
@@ -1822,6 +1837,7 @@ function renderLavozim(root){
     const dmBody = el('div',{class:'ticket-body'});
     const dmTitle = el('div',{class:'ticket-title'}); dmTitle.appendChild(txt(RTX('dmedTitle'))); dmBody.appendChild(dmTitle);
     const dmSub = el('div',{class:'ticket-sub'}); dmSub.appendChild(txt(RTX('sub'))); dmBody.appendChild(dmSub);
+    dmBody.appendChild(listenChip('dmed-savodxonlik'));
     dmCard.appendChild(dmBody);
     const dmChev = el('div',{class:'chev'}); dmChev.appendChild(txt('›')); dmCard.appendChild(dmChev);
     content.appendChild(dmCard);
@@ -2078,7 +2094,7 @@ const AUDIO_BASE = 'https://github.com/tutsitimon-cpu/xamshira-test-apk/releases
 const AUDIO_BASE_2 = 'https://github.com/tutsitimon-cpu/xamshira-test-apk/releases/download/audio-v2/';
 // GitHub bitta release'da 1000 tagacha fayl saqlaydi — patronaj fayllari ikkinchi release'da (tools/audio_texts.py release_for bilan bir xil qoida)
 function audioUrl(file){
-  return ((file.indexOf('hamshiralik-patronaj') >= 0 || file.indexOf('akt-') >= 0 || /^oral-.+-5\d{3}\.mp3$/.test(file)) ? AUDIO_BASE_2 : AUDIO_BASE) + file;
+  return ((file.indexOf('hamshiralik-patronaj') >= 0 || file.indexOf('akt-') >= 0 || file.indexOf('dmed-') >= 0 || /^oral-.+-5\d{3}\.mp3$/.test(file)) ? AUDIO_BASE_2 : AUDIO_BASE) + file;
 }
 const LISTEN_FREE = 3; // obunasiz foydalanuvchi har bir ro'yxatdan nechta yozuvni tinglay oladi
 const LISTEN_RATES = [0.8, 1, 1.25, 1.5];
@@ -2248,13 +2264,15 @@ function stopListen(){
 }
 
 function renderListen(root){
-  renderTopbar(root, true, ()=>{ state.screen='toifa'; render(); });
+  renderTopbar(root, true, ()=>{ state.screen=listenBackScreen(); render(); });
   const content = el('div',{class:'content'});
-  const h = el('div',{class:'section-label'}); h.appendChild(txt(lt().title + ' · ' + (state.toifa['title_'+state.lang]||''))); content.appendChild(h);
+  const h = el('div',{class:'section-label'}); const isRound = ROUND_SPECIALTIES.includes(state.activeSpecialtyKey);
+  h.appendChild(txt(lt().title + ' · ' + (isRound ? (state.activeSpecialtyKey === 'akt-xodimi' ? RTX('aktTitle') : RTX('dmedTitle')) : (state.toifa['title_'+state.lang]||'')))); content.appendChild(h);
 
   // Manba tanlash: Og'zaki / Test
   const tabs = el('div',{style:'display:flex; gap:8px; margin-bottom:14px;'});
-  [['oral', lt().oral], ['test', lt().test]].forEach(([key,label])=>{
+  const srcList = toifaOral() ? [['oral', lt().oral], ['test', lt().test]] : [['test', lt().test]];
+  srcList.forEach(([key,label])=>{
     const on = listen.source === key;
     const b = el('button',{class:'listen-tab'+(on?' on':''), onclick:()=>selectListenSource(key)});
     b.appendChild(txt(label)); tabs.appendChild(b);
@@ -3338,7 +3356,7 @@ function tgBackStep(){
   if(state.examShowPaywall){ state.examShowPaywall=false; render(); return; }
   if(state.showCodeInput){ state.showCodeInput=false; render(); return; }
   if(state.examActive){ if(confirm(t().exam_cancel_confirm)) cancelExam(); return; }
-  if(state.screen === 'listen'){ state.screen='toifa'; render(); return; }
+  if(state.screen === 'listen'){ state.screen=listenBackScreen(); render(); return; }
   if(state.screen === 'calculators' && tools.tab){ closeTool(); return; }
   if(state.screen !== 'home' && state.screen !== 'pin_lock'){ goHome(); return; }
 }
@@ -3392,7 +3410,7 @@ function setupBackButton(){
     if(state.showCodeInput){ state.showCodeInput=false; render(); return; }
     if(state.examActive){ if(confirm(t().exam_cancel_confirm)) cancelExam(); return; }
 
-    if(state.screen === 'listen'){ state.screen='toifa'; render(); return; } // tinglash davom etadi
+    if(state.screen === 'listen'){ state.screen=listenBackScreen(); render(); return; } // tinglash davom etadi
     if(state.screen === 'calculators' && tools.tab){ closeTool(); return; } // vositadan vositalar menyusiga
     // 2) Agar bosh sahifada bo'lmasak — bosh sahifaga qaytamiz
     if(state.screen !== 'home' && state.screen !== 'pin_lock'){

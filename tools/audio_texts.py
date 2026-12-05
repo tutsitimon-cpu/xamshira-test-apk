@@ -15,7 +15,7 @@ ORAL_SCRIPTS = [("oliy-toifa", "oral-data-oliy"), ("1-toifa", "oral-data-birinch
                 ("oliy-toifa", "oral-data-pat-oliy"), ("1-toifa", "oral-data-pat-birinchi"), ("2-toifa", "oral-data-pat-ikkinchi"),
                 # AKT xodimlari (nom "audio" maydonidan: oral-akt-6NNN.mp3)
                 ("akt", "oral-data-akt")]
-TEST_SPECIALTIES = ["hamshiralik-ishi", "hamshiralik-patronaj", "akt-xodimi"]
+TEST_SPECIALTIES = ["hamshiralik-ishi", "hamshiralik-patronaj", "akt-xodimi", "dmed-savodxonlik"]
 
 
 def clean_lines(text):
@@ -73,6 +73,6 @@ if __name__ == "__main__":
 # GitHub bitta release'da ko'pi bilan 1000 ta fayl saqlaydi, shuning uchun fayllar ikki release'ga bo'linadi.
 # Ilova ichidagi audioUrl() ham xuddi shu qoidadan foydalanadi.
 def release_for(name):
-    if "hamshiralik-patronaj" in name or "akt-" in name or re.match(r"^oral-.+-5\d{3}\.mp3$", name):
+    if "hamshiralik-patronaj" in name or "akt-" in name or "dmed-" in name or re.match(r"^oral-.+-5\d{3}\.mp3$", name):
         return "audio-v2"
     return "audio-v1"
