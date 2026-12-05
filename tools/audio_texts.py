@@ -33,6 +33,7 @@ def clean_lines(text):
 # Qisqartmalar: TTS ularni noto'g'ri o'qiydi (masalan DMED -> "Demed")
 SPEAK_LEXICON = {
     "DMED": "Dimed", "dmed": "dimed",
+    "Wi-Fi": "Vay-Fay", "WiFi": "Vay-Fay", "Wi-fi": "Vay-Fay",
     # fayl kengaytmalari
     ".docx": "nuqta dok-iks", ".xlsx": "nuqta iks-el-es-iks", ".pptx": "nuqta pi-pi-ti-iks",
     # dasturlar va xizmatlar
@@ -97,7 +98,7 @@ _UZ_ACR = {  # o'zbekcha harf nomlari bilan o'qiladi
     "IFA": "I-Ef-A", "PZR": "Pe-Ze-Er", "KT": "Ka-Te", "MRT": "Em-Er-Te", "UTT": "U-Te-Te",
     "QVP": "Qu-Ve-Pe", "FGDS": "Ef-Ge-De-Es", "RNK": "Er-En-Ka", "DNK": "De-En-Ka", "AKDS": "A-Ka-De-Es",
     "ADS-M": "A-De-Es-Em", "OPV": "O-Pe-Ve", "TVI": "Te-Ve-I", "ART": "A-Er-Te", "IB": "I-Be",
-    "AKT": "A-Ka-Te", "ERI": "E-Er-I", "ALT": "A-El-Te", "AST": "A-Es-Te", "ABO": "A-Be-O",
+    "JSHSHIR": "Je-Sha-Sha-I-Er", "AKT": "A-Ka-Te", "ERI": "E-Er-I", "ALT": "A-El-Te", "AST": "A-Es-Te", "ABO": "A-Be-O",
     "SMV": "Es-Em-Ve", "XUQ": "Xa-U-Qu", "TTG": "Te-Te-Ge", "PF": "Pe-Ef", "OʻRQ": "Oʻ-Er-Qu",
     "TB": "taʼsir birligi", "mV": "millivolt",
 }
