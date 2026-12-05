@@ -1164,6 +1164,18 @@ const LAST_ORDER_ID_KEY = 'app_last_order_id'; // eng oxirgi to'lov buyurtmasi �
 function toifaComboKey(specialtyKey, toifaKey){
   return `${specialtyKey}:${toifaKey}`;
 }
+// To'lov oynasida tanlanadigan (pullik) yo'nalish: bepul yo'nalishlar (AKT, Kompyuter savodxonligi va DMED)
+// sotilmaydi, shuning uchun ular to'lov oynasida ko'rinmaydi va sotib olinmaydi.
+function isPaidSpecialty(key){
+  const sp = SPECIALTIES.find(x=>x.key===key);
+  return !!(sp && sp.available && !FREE_SPECIALTIES.includes(key));
+}
+function paySpecialtyKey(){
+  if(isPaidSpecialty(state.paySpecialtyKey)) return state.paySpecialtyKey;
+  if(isPaidSpecialty(state.activeSpecialtyKey)) return state.activeSpecialtyKey;
+  return null;
+}
+
 function hasToifaAccess(specialtyKey, toifaKey){
   if(state.allUnlocked) return true;
   if(FREE_SPECIALTIES.includes(specialtyKey)) return true; // bepul yo'nalish
@@ -1408,14 +1420,16 @@ function appendPhoneOrCodeUI(container, dataFid){
 async function initiateAndOpenPayment(tier, provider){
   if(!BACKEND_URL || !state.userPhone) return;
   try{
-    const activeSpTier = SPECIALTIES.find(sp=>sp.key===state.activeSpecialtyKey);
+    const spKey = paySpecialtyKey();
+    if((tier === 'toifa' || tier === 'specialty') && !spKey){ alert(t().pick_specialty); return; }
+    const activeSpTier = SPECIALTIES.find(sp=>sp.key===spKey);
     const group = (activeSpTier && activeSpTier.group === 'vrach') ? 'vrach' : 'orta';
     const res = await fetch(`${BACKEND_URL}/api/subscribe/init`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         phone: state.userPhone, tier: tier, group: group,
-        specialty_key: state.activeSpecialtyKey || '',
+        specialty_key: spKey || '',
         toifa_key: state.toifa ? state.toifa.key : '',
         return_url: `${BACKEND_URL}/health`,
       }),
@@ -1551,6 +1565,7 @@ let state = {
   streakCount:0,
   onboardingStep:0,
   specialtyGroup:null, // 'orta' yoki 'vrach' — Lavozim ekranida tanlangan
+  paySpecialtyKey:null, // to'lov oynasida tanlangan pullik yo'nalish (oyna yopilganda tozalanadi)
   activeSpecialtyKey:'hamshiralik-ishi', // qaysi mutaxassislik test/og'zaki ma'lumotlari yuklanishini belgilaydi
   quizLoading:false, // mutaxassislik savollari fetch qilinayotgan payt
   flaggedQuestions:{}, // { specialtyKey: { questionId: true } } — "qiyin" deb belgilangan savollar
@@ -2987,7 +3002,8 @@ function renderPaywall(){
 
   const p = document.createElement('p'); p.appendChild(txt(t().locked_body)); sheet.appendChild(p);
 
-  const activeSpTier = SPECIALTIES.find(sp=>sp.key===state.activeSpecialtyKey);
+  const paySpKey = paySpecialtyKey();
+  const activeSpTier = SPECIALTIES.find(sp=>sp.key===paySpKey);
   const activeSpName = activeSpTier ? activeSpTier.name : '';
   const activeToifaName = state.toifa ? state.toifa['title_'+state.lang] : '';
   const isVrachGroup = activeSpTier && activeSpTier.group === 'vrach';
@@ -3016,17 +3032,17 @@ function renderPaywall(){
   // AYNAN qaysi mutaxassislik (va toifa)ni xohlashini o'zi, qo'lda tanlaydi —
   // shunda, tasodifan noto'g'ri yo'nalish sotib olib qo'yish xavfi yo'qoladi.
   if(state.selectedTier === 'toifa' || state.selectedTier === 'specialty'){
-    const availableSp = SPECIALTIES.filter(sp=>sp.available);
+    const availableSp = SPECIALTIES.filter(sp=>isPaidSpecialty(sp.key)); // bepul yo'nalishlar sotilmaydi
     const pickerWrap = el('div',{style:'margin-bottom:12px;'});
 
     const spLabel = el('div',{style:'font-size:12px; opacity:0.65; margin-bottom:6px;'});
     spLabel.appendChild(txt(t().pick_specialty));
     pickerWrap.appendChild(spLabel);
     availableSp.forEach(sp=>{
-      const isSelected = sp.key === state.activeSpecialtyKey;
+      const isSelected = sp.key === paySpKey;
       const item = el('div',{class:'spec-item', style: isSelected ? 'border:1.5px solid var(--accent);' : 'border:1.5px solid var(--line);'});
       item.onclick = ()=>{
-        state.activeSpecialtyKey = sp.key;
+        state.paySpecialtyKey = sp.key;
         if(!state.toifa) state.toifa = TOIFA[0];
         render();
       };
@@ -3071,7 +3087,8 @@ function renderPaywall(){
   if(!state.userPhone){
     appendPhoneOrCodeUI(sheet, 'paywall-phone-input');
   } else {
-    const activeSpForConfirm = SPECIALTIES.find(sp=>sp.key===state.activeSpecialtyKey);
+    const activeSpForConfirm = SPECIALTIES.find(sp=>sp.key===paySpKey);
+    const needSpPick = (state.selectedTier === 'toifa' || state.selectedTier === 'specialty') && !paySpKey;
     let confirmText;
     if(state.selectedTier === 'toifa'){
       confirmText = (activeSpForConfirm ? activeSpForConfirm.name : '') + (state.toifa ? ', ' + state.toifa['title_'+state.lang] : '');
@@ -3081,13 +3098,14 @@ function renderPaywall(){
       const selectedTierObj = TIERS.find(t2=>t2.key===state.selectedTier);
       confirmText = selectedTierObj ? t()[selectedTierObj.nameKey] : '';
     }
+    if(needSpPick) confirmText = t().pick_specialty;
     const confirmLine = el('div',{style:'text-align:center; font-size:13.5px; margin-bottom:10px; padding:10px 12px; background:rgba(255,255,255,0.05); border-radius:10px; line-height:1.4;'});
     const confirmStrong = document.createElement('strong'); confirmStrong.appendChild(txt(confirmText));
     confirmLine.appendChild(txt(t().purchase_confirm_prefix + ' '));
     confirmLine.appendChild(confirmStrong);
     sheet.appendChild(confirmLine);
     const payRow = el('div',{class:'pay-row-single'});
-    const payBtn = el('button',{class:'pay-btn-main', onclick:()=>initiateAndOpenPayment(state.selectedTier,'atmos')});
+    const payBtn = el('button',{class:'pay-btn-main', style: needSpPick ? 'opacity:0.5;' : '', onclick:()=>{ if(needSpPick){ alert(t().pick_specialty); return; } initiateAndOpenPayment(state.selectedTier,'atmos'); }});
     payBtn.appendChild(txt(t().pay_now_btn)); payRow.appendChild(payBtn);
     if(!PLAY_BUILD) sheet.appendChild(payRow); // Play versiyasida ilova ichidan tashqi to'lov yo'q
     const checkBtn = el('div',{style:'text-align:center; margin-bottom:12px; font-size:12px; opacity:0.6; cursor:pointer;', onclick:()=>checkSubscriptionByPhone(state.userPhone)});
@@ -5580,6 +5598,7 @@ function renderIcd(root){
 }
 
 function render(){
+  if(!state.showPaywall) state.paySpecialtyKey = null;
   const root = document.getElementById('root');
 
   // Preserve focus + cursor position across the full DOM rebuild below —
