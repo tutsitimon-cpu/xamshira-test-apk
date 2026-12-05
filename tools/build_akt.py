@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""akt_src.py dan: www/data/akt-xodimi.json (testlar) va index.html ichidagi oral-data-akt blokini yasaydi."""
+"""akt_src.py dan: www/data/akt-xodimi.json (testlar) va www/data/oral-akt.json (og'zaki savollar) faylini yasaydi."""
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import akt_src as S
@@ -29,14 +29,6 @@ for n, (q, a) in enumerate(S.ORAL, 1):
     oid = 6000 + n
     oral.append({"id": oid, "num": n, "uz_lat": {"q": norm_lat(q), "a": norm_lat(a)},
                  "uz_cyr": {"q": cyr(q), "a": cyr(a)}, "audio": f"oral-akt-{oid}.mp3"})
-blob = json.dumps(oral, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-p = os.path.join(ROOT, "www", "index.html")
-s = open(p, encoding="utf-8").read()
-tag = '<script id="oral-data-akt" type="application/json">'
-if tag in s:
-    s = re.sub(re.escape(tag) + r".*?</script>", lambda m: tag + blob + "</script>", s, count=1, flags=re.S)
-else:
-    anchor = re.search(r'<script id="oral-data-pat-ikkinchi" type="application/json">.*?</script>', s, re.S)
-    s = s[:anchor.end()] + "\n" + tag + blob + "</script>" + s[anchor.end():]
-open(p, "w", encoding="utf-8").write(s)
+json.dump(oral, open(os.path.join(ROOT, "www", "data", "oral-akt.json"), "w", encoding="utf-8"),
+          ensure_ascii=False, separators=(",", ":"))
 print("AKT:", len(tests), "ta test,", len(oral), "ta og'zaki savol")
