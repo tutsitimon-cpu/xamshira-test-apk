@@ -2257,6 +2257,10 @@ function audioUrl(file){
 }
 const LISTEN_FREE = 3; // obunasiz foydalanuvchi har bir ro'yxatdan nechta yozuvni tinglay oladi
 const LISTEN_RATES = [0.8, 1, 1.25, 1.5];
+// Yozuvlar sekinroq (-6%) yaratilgan: "1×" tabiiy tezlikka yaqin bo'lishi uchun asosiy koeffitsient
+const LISTEN_BASE = 1.12;
+function listenRateNow(){ return Math.round(listen.rate * LISTEN_BASE * 100) / 100; }
+function applyListenRate(a){ if(!a) return; try{ a.preservesPitch = true; a.mozPreservesPitch = true; a.webkitPreservesPitch = true; }catch(e){} a.defaultPlaybackRate = listenRateNow(); a.playbackRate = listenRateNow(); }
 const LT = {
   uz_lat:{ title:"Tinglash rejimi", sub:"Savol va javoblarni yo'lda eshitib boring", oral:"Og'zaki", test:"Test", of:"dan",
     question:"Savol", answer:"Javob", correct:"To'g'ri javob", speed:"Tezlik", restart:"Boshidan",
@@ -2281,7 +2285,7 @@ const LT = {
 };
 function lt(){ return LT[state.lang] || LT.uz_lat; }
 
-const listen = { source:'oral', idx:0, playing:false, loading:false, error:'', rate:1, items:[], fails:0, specialty:'', toifaKey:'' };
+const listen = { source:'oral', idx:0, playing:false, loading:false, error:'', rate:(()=>{ try{ const v=parseFloat(localStorage.getItem('listen_rate')); return LISTEN_RATES.includes(v)?v:1; }catch(e){ return 1; } })(), items:[], fails:0, specialty:'', toifaKey:'' };
 let listenAudio = null;
 
 function mediaSessionPlugin(){
@@ -2347,7 +2351,7 @@ function ensureAudio(){
     if(cur && !listen.altTried){
       listen.altTried = true;
       const alt = (audioUrl(cur.file).indexOf('/audio-v2/') >= 0 ? AUDIO_BASE : AUDIO_BASE_2) + cur.file;
-      listen.loading = true; listenAudio.src = alt; listenAudio.playbackRate = listen.rate;
+      listen.loading = true; listenAudio.src = alt; applyListenRate(listenAudio);
       const pp = listenAudio.play(); if(pp && pp.catch) pp.catch(()=>{});
       return;
     }
@@ -2402,7 +2406,7 @@ function listenGo(idx, autoplay){
   storageSet(listenPosKey(), String(idx));
   const a = ensureAudio();
   a.src = audioUrl(listen.items[idx].file);
-  a.playbackRate = listen.rate;
+  applyListenRate(a);
   if(autoplay){ listen.loading = true; const p = a.play(); if(p && p.catch) p.catch(()=>{}); }
   syncMediaSession();
   if(state.screen==='listen') render();
@@ -2414,7 +2418,7 @@ function listenPlay(){
   const a = ensureAudio();
   const want = audioUrl(listen.items[listen.idx].file);
   if(a.src !== want && !listen.altTried){ listenGo(listen.idx, true); return; }
-  a.playbackRate = listen.rate;
+  applyListenRate(a);
   listen.loading = true; render();
   const p = a.play(); if(p && p.catch) p.catch(()=>{});
 }
@@ -2482,7 +2486,7 @@ function renderListen(root){
   const row = el('div',{class:'listen-row'});
   const sp = el('span',{style:'opacity:0.6; font-size:12.5px; margin-right:6px;'}); sp.appendChild(txt(lt().speed)); row.appendChild(sp);
   LISTEN_RATES.forEach(r=>{
-    const b = el('button',{class:'listen-chip'+(listen.rate===r?' on':''), onclick:()=>{ listen.rate=r; if(listenAudio) listenAudio.playbackRate=r; render(); }});
+    const b = el('button',{class:'listen-chip'+(listen.rate===r?' on':''), onclick:()=>{ listen.rate=r; try{ localStorage.setItem('listen_rate', String(r)); }catch(e){} applyListenRate(listenAudio); render(); }});
     b.appendChild(txt(r+'×')); row.appendChild(b);
   });
   const rs = el('button',{class:'listen-chip', style:'margin-left:auto;', onclick:()=>listenGo(0, listen.playing)}); rs.appendChild(txt('⟲ ' + lt().restart)); row.appendChild(rs);
