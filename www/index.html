@@ -537,6 +537,46 @@ const RT = {
   ru:{ listen:"Слушать", next:"Продолжить — следующие 20 тестов", range:"Вопросы {a}–{b} (всего {n})", done:"Все вопросы пройдены! Начинаем сначала.", aktTitle:"ИКТ-грамотность", dmedTitle:"Компьютерная грамотность и DMED", sub:"Без категорий · по 20 тестов · бесплатно" },
   en:{ listen:"Listen", next:"Continue — next 20 questions", range:"Questions {a}–{b} (of {n})", done:"All questions done! Starting again from the beginning.", aktTitle:"ICT literacy", dmedTitle:"Computer literacy & DMED", sub:"No categories · 20 at a time · free" },
 };
+// Bepul bo'limlar uchun imtihon rejimi va natijani ulashish matnlari
+const EXX = {
+  uz_lat:{ chip:"Imtihon rejimi", card:"Sinov imtihoni", g5:"A'lo 🏆", g4:"Yaxshi 👍", g3:"Qoniqarli ✔️", g2:"Yana mashq qiling 💪",
+    share:"📤 Natijani ulashish", shareText:"Men «{sec}» sinov imtihonidan {score}/{total} ({pct}%) oldim — {grade}\nSen ham sinab ko'r, bepul 👇",
+    shareRound:"Men «{sec}» testidan {score}/{total} to'g'ri javob berdim ✅\nSen ham sinab ko'r, bepul 👇", note:"Imtihonga tayyorgarlik uchun sinov — rasmiy natija emas" },
+  uz_cyr:{ chip:"Имтиҳон режими", card:"Синов имтиҳони", g5:"Аъло 🏆", g4:"Яхши 👍", g3:"Қониқарли ✔️", g2:"Яна машқ қилинг 💪",
+    share:"📤 Натижани улашиш", shareText:"Мен «{sec}» синов имтиҳонидан {score}/{total} ({pct}%) олдим — {grade}\nСен ҳам синаб кўр, бепул 👇",
+    shareRound:"Мен «{sec}» тестидан {score}/{total} тўғри жавоб бердим ✅\nСен ҳам синаб кўр, бепул 👇", note:"Имтиҳонга тайёргарлик учун синов — расмий натижа эмас" },
+  ru:{ chip:"Режим экзамена", card:"Пробный экзамен", g5:"Отлично 🏆", g4:"Хорошо 👍", g3:"Удовлетворительно ✔️", g2:"Нужно потренироваться 💪",
+    share:"📤 Поделиться результатом", shareText:"Я сдал пробный экзамен «{sec}» на {score}/{total} ({pct}%) — {grade}\nПопробуй и ты, бесплатно 👇",
+    shareRound:"Я ответил правильно на {score}/{total} в тесте «{sec}» ✅\nПопробуй и ты, бесплатно 👇", note:"Пробный экзамен для подготовки — не официальный результат" },
+  en:{ chip:"Exam mode", card:"Practice exam", g5:"Excellent 🏆", g4:"Good 👍", g3:"Satisfactory ✔️", g2:"Keep practising 💪",
+    share:"📤 Share result", shareText:"I scored {score}/{total} ({pct}%) on the «{sec}» practice exam — {grade}\nTry it too, it's free 👇",
+    shareRound:"I got {score}/{total} right in the «{sec}» test ✅\nTry it too, it's free 👇", note:"Practice exam for preparation — not an official result" },
+};
+function EX(k){ return (EXX[state.lang] || EXX.uz_lat)[k]; }
+// O'zbekiston ta'limidagi odatiy foiz chegaralari (86/71/56) — faqat motivatsiya uchun
+function examGrade(pct){ return pct >= 86 ? EX('g5') : pct >= 71 ? EX('g4') : pct >= 56 ? EX('g3') : EX('g2'); }
+function sectionTitle(sk){ return sk === 'dmed-savodxonlik' ? RTX('dmedTitle') : sk === 'akt-xodimi' ? RTX('aktTitle') : ((SPECIALTIES.find(x=>x.key===sk)||{}).name || ''); }
+// Natijani ulashish: Telegram ichida — kontakt/guruh tanlash oynasi, ilovaga to'g'ridan-to'g'ri havola bilan
+function shareResult(text){
+  const link = 'https://t.me/' + SUPPORT_BOT_USERNAME + '?startapp=share';
+  const W = tgApp();
+  try{
+    if(W && W.openTelegramLink){ W.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text)); return; }
+  }catch(e){}
+  if(navigator.share){ navigator.share({ text: text, url: link }).catch(()=>{}); return; }
+  window.open('tg://msg?text=' + encodeURIComponent(text + '\n' + link), '_system');
+}
+// Bepul bo'limda sinov imtihonini boshlash (toifasiz)
+function startFreeExam(sk){
+  state.activeSpecialtyKey = sk; state.specialtyGroup = 'akt'; state.toifa = TOIFA[0]; state.roundSk = null;
+  startExamMode(TOIFA[0]);
+}
+function examChip(sk){
+  const b = el('div',{style:'display:inline-block; margin-top:8px; padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; background:rgba(251,191,36,0.15); color:#fbbf24; cursor:pointer;',
+    onclick:(e)=>{ e.stopPropagation(); startFreeExam(sk); }});
+  b.appendChild(txt('🎓 ' + EX('chip')));
+  return b;
+}
 function RTX(k){ return (RT[state.lang] || RT.uz_lat)[k]; }
 function roundKey(sk){ return 'round_cursor_' + sk; }
 async function startRound(sk){
@@ -571,7 +611,7 @@ async function openListenFor(sk){
   openListen();
 }
 function listenChip(sk){
-  const b = el('div',{style:'display:inline-block; margin-top:8px; padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; background:rgba(45,212,191,0.15); color:var(--accent); cursor:pointer;',
+  const b = el('div',{style:'display:inline-block; margin-top:8px; margin-right:6px; padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; background:rgba(45,212,191,0.15); color:var(--accent); cursor:pointer;',
     onclick:(e)=>{ e.stopPropagation(); openListenFor(sk); }});
   b.appendChild(txt('🎧 ' + RTX('listen')));
   return b;
@@ -1777,6 +1817,7 @@ function finishExam(){
 function cancelExam(){
   if(state.examTimerId){ clearInterval(state.examTimerId); state.examTimerId = null; }
   state.examActive = false;
+  if(ROUND_SPECIALTIES.includes(state.activeSpecialtyKey)){ state.screen = listenBackScreen(); render(); return; }
   goToifa(state.toifa);
 }
 
@@ -1904,6 +1945,7 @@ function renderLavozim(root){
     const aktTitle = el('div',{class:'ticket-title'}); aktTitle.appendChild(txt(RTX('aktTitle'))); aktBody.appendChild(aktTitle);
     const aktSub = el('div',{class:'ticket-sub'}); aktSub.appendChild(txt(RTX('sub'))); aktBody.appendChild(aktSub);
     aktBody.appendChild(listenChip('akt-xodimi'));
+    aktBody.appendChild(examChip('akt-xodimi'));
     aktCard.appendChild(aktBody);
     const aktChev = el('div',{class:'chev'}); aktChev.appendChild(txt('›')); aktCard.appendChild(aktChev);
     content.appendChild(aktCard);
@@ -1915,6 +1957,7 @@ function renderLavozim(root){
     const dmTitle = el('div',{class:'ticket-title'}); dmTitle.appendChild(txt(RTX('dmedTitle'))); dmBody.appendChild(dmTitle);
     const dmSub = el('div',{class:'ticket-sub'}); dmSub.appendChild(txt(RTX('sub'))); dmBody.appendChild(dmSub);
     dmBody.appendChild(listenChip('dmed-savodxonlik'));
+    dmBody.appendChild(examChip('dmed-savodxonlik'));
     dmCard.appendChild(dmBody);
     const dmChev = el('div',{class:'chev'}); dmChev.appendChild(txt('›')); dmCard.appendChild(dmChev);
     content.appendChild(dmCard);
@@ -3256,6 +3299,9 @@ function renderResult(root){
       const nb = el('button',{class:'next-btn', onclick:()=>{ const sk = state.roundSk; state.roundSaved = false; startRound(sk); }});
       nb.appendChild(txt('▶ ' + RTX('next')));
       content.appendChild(nb);
+      const sb = el('button',{class:'restart-btn', onclick:()=>shareResult(EX('shareRound').replace('{sec}', sectionTitle(state.roundSk)).replace('{score}', state.score).replace('{total}', state.quizQuestions.length))});
+      sb.appendChild(txt(EX('share')));
+      content.appendChild(sb);
     }
     const pb = el('button',{class:'restart-btn', onclick:openProgress}); pb.appendChild(txt('📊 ' + PT('res_progress')));
     content.appendChild(pb);
@@ -3281,12 +3327,20 @@ function renderExamResult(root){
   hero.appendChild(timeLine);
   content.appendChild(hero);
 
-  const shareBtn = el('button',{class:'next-btn', style:'margin-bottom:4px;', onclick:()=>{
-    const text = encodeURIComponent(t().exam_share_text.replace('{score}', state.examScore).replace('{total}', state.quizQuestions.length).replace('{pct}', pct));
-    window.open(`tg://msg?text=${text}`, '_system');
-  }});
-  shareBtn.appendChild(txt(t().exam_share_btn));
-  content.appendChild(shareBtn);
+  { // baho va ulashish kartasi (skrinshot qilish uchun ham chiroyli)
+    const grade = examGrade(pct);
+    const sec = sectionTitle(state.activeSpecialtyKey);
+    const card = el('div',{style:'margin:4px 0 12px; padding:16px; border-radius:18px; text-align:center; background:linear-gradient(135deg,#0b2a4f,#0c3b5c); border:1px solid rgba(94,231,201,0.35);'});
+    const c1 = document.createElement('div'); c1.style.cssText='font-size:12px; color:#9fd8cf; letter-spacing:.3px;'; c1.appendChild(txt(EX('card') + ' · ' + sec)); card.appendChild(c1);
+    const c2 = document.createElement('div'); c2.style.cssText='font-size:26px; font-weight:800; margin-top:6px;'; c2.appendChild(txt(grade)); card.appendChild(c2);
+    const c3 = document.createElement('div'); c3.style.cssText='font-size:11.5px; opacity:.6; margin-top:8px;'; c3.appendChild(txt('@' + SUPPORT_BOT_USERNAME + ' · ' + EX('note'))); card.appendChild(c3);
+    content.appendChild(card);
+    const shareBtn = el('button',{class:'next-btn', style:'margin-bottom:4px;', onclick:()=>{
+      shareResult(EX('shareText').replace('{sec}', sec).replace('{score}', state.examScore).replace('{total}', state.quizQuestions.length).replace('{pct}', pct).replace('{grade}', grade));
+    }});
+    shareBtn.appendChild(txt(EX('share')));
+    content.appendChild(shareBtn);
+  }
   {
     const mc = mistakeCount();
     if(mc > 0){ const mb = el('button',{class:'next-btn', style:'margin-top:8px;', onclick:startMistakeReview}); mb.appendChild(txt('🧩 ' + PT('res_mist').replace('{n}', mc))); content.appendChild(mb); }
