@@ -29,10 +29,63 @@ def clean_lines(text):
     return out
 
 
+# --- Talaffuzni to'g'rilash (faqat ovoz uchun; ekrandagi matn o'zgarmaydi) ---
+# Qisqartmalar: TTS ularni noto'g'ri o'qiydi (masalan DMED -> "Demed")
+SPEAK_LEXICON = {"DMED": "Dimed"}
+
+_UNITS = ["", "bir", "ikki", "uch", "toʻrt", "besh", "olti", "yetti", "sakkiz", "toʻqqiz"]
+_TENS = ["", "oʻn", "yigirma", "oʻttiz", "qirq", "ellik", "oltmish", "yetmish", "sakson", "toʻqson"]
+
+
+def num_words(n):
+    """Butun sonni o'zbekcha so'z bilan (sanoq son): 2026 -> 'ikki ming yigirma olti'."""
+    if n == 0:
+        return "nol"
+    w = []
+    if n >= 1000:
+        w.append(num_words(n // 1000) + " ming"); n %= 1000
+    if n >= 100:
+        w.append(_UNITS[n // 100] + " yuz"); n %= 100
+    if n >= 10:
+        w.append(_TENS[n // 10]); n %= 10
+    if n:
+        w.append(_UNITS[n])
+    return " ".join(w)
+
+
+def ordinal_words(n):
+    """Tartib son: 2026 -> 'ikki ming yigirma oltinchi', 1 -> 'birinchi'."""
+    w = num_words(n)
+    return w + ("nchi" if w[-1] in "aeiou" else "inchi")
+
+
+_LETTER = "A-Za-zʻʼ'"
+
+
+def speak_norm(text):
+    for k, v in SPEAK_LEXICON.items():
+        text = re.sub(rf"(?<![{_LETTER}]){k}(?![{_LETTER}])", v, text)
+    # "2022-yil", "1-stol", "3-kunida" -> tartib son ("ikki ming yigirma ikkinchi yil")
+    # "2-3-kunida" -> "ikki-uchinchi kunida"
+    text = re.sub(rf"(?<![\d{_LETTER}])(\d{{1,4}})-(\d{{1,4}})-(?=[{_LETTER}])",
+                  lambda m: num_words(int(m.group(1))) + "-" + ordinal_words(int(m.group(2))) + " ", text)
+    # "PF-6079-son" -> "PF olti ming yetmish toʻqqizinchi son"
+    text = re.sub(rf"(?<=[{_LETTER}])-(\d{{1,6}})-(?=[{_LETTER}])",
+                  lambda m: " " + ordinal_words(int(m.group(1))) + " ", text)
+    text = re.sub(rf"(?<![\d{_LETTER}-])(\d{{1,6}})-(?=[{_LETTER}])",
+                  lambda m: ordinal_words(int(m.group(1))) + " ", text)
+    # "1- va 5-daqiqalarda" -> "birinchi va beshinchi daqiqalarda"
+    text = re.sub(rf"(?<![\d{_LETTER}-])(\d{{1,6}})-(?=\s*(?:,|va\b|yoki\b))",
+                  lambda m: ordinal_words(int(m.group(1))), text)
+    # "2026 yil", "2026 yilda" (chiziqchasiz) -> ham tartib son
+    text = re.sub(r"(?<![\d-])(1[89]\d\d|20\d\d)(?=\s+yil)", lambda m: ordinal_words(int(m.group(1))), text)
+    return text
+
+
 def para(lines, pause_ms=450):
     parts = []
     for ln in lines:
-        parts.append(escape(ln))
+        parts.append(escape(speak_norm(ln)))
         parts.append(f'<break time="{pause_ms}ms"/>')
     return "".join(parts)
 
@@ -57,7 +110,7 @@ def build(index_html, data_dir):
         for x in data:
             q = x["uz_lat"]["q"]; ans = x["uz_lat"]["opts"][x["correct_index"]]
             body = (f"Savol. <break time='300ms'/>{para(clean_lines(q), 400)}"
-                    f"<break time='900ms'/>Toʻgʻri javob: <break time='300ms'/>{escape(ans)}")
+                    f"<break time='900ms'/>Toʻgʻri javob: <break time='300ms'/>{escape(speak_norm(ans))}")
             items.append({"name": f"test-{sp}-{x['id']}.mp3", "ssml": ssml(body), "chars": len(q) + len(ans)})
     for it in items:
         it["hash"] = hashlib.sha1(it["ssml"].encode("utf-8")).hexdigest()[:12]
