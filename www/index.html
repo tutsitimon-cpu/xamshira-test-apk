@@ -553,6 +553,49 @@ const EXX = {
     shareRound:"I got {score}/{total} right in the «{sec}» test ✅\nTry it too, it's free 👇", note:"Practice exam for preparation — not an official result" },
 };
 function EX(k){ return (EXX[state.lang] || EXX.uz_lat)[k]; }
+// Bepul bo'lim sahifasi (AKT / Kompyuter savodxonligi va DMED) tugmalari
+const FSX = {
+  uz_lat:{ head:"Bepul bo'lim · cheklovsiz", test:"Test ishlash", testSub:"20 tadan savol, ketma-ket — har safar keyingi 20 ta",
+    exam:"Imtihon rejimi", examSub:"50 ta tasodifiy savol · 60 daqiqa · oxirida baho", listen:"Eshitib o'rganish", listenSub:"Savol va to'g'ri javobni ovozli tinglang",
+    oral:"Og'zaki savollar", oralSub:"Savol-javoblarni o'qib o'rganing" },
+  uz_cyr:{ head:"Бепул бўлим · чекловсиз", test:"Тест ишлаш", testSub:"20 тадан савол, кетма-кет — ҳар сафар кейинги 20 та",
+    exam:"Имтиҳон режими", examSub:"50 та тасодифий савол · 60 дақиқа · охирида баҳо", listen:"Эшитиб ўрганиш", listenSub:"Савол ва тўғри жавобни овозли тингланг",
+    oral:"Оғзаки саволлар", oralSub:"Савол-жавобларни ўқиб ўрганинг" },
+  ru:{ head:"Бесплатный раздел · без ограничений", test:"Пройти тест", testSub:"По 20 вопросов подряд — каждый раз следующие 20",
+    exam:"Режим экзамена", examSub:"50 случайных вопросов · 60 минут · оценка в конце", listen:"Слушать", listenSub:"Вопрос и правильный ответ голосом",
+    oral:"Устные вопросы", oralSub:"Читайте вопросы и ответы" },
+  en:{ head:"Free section · no limits", test:"Take a test", testSub:"20 questions at a time — the next 20 each time",
+    exam:"Exam mode", examSub:"50 random questions · 60 minutes · grade at the end", listen:"Listen", listenSub:"Hear the question and the correct answer",
+    oral:"Oral questions", oralSub:"Read the questions and answers" },
+};
+function FS(k){ return (FSX[state.lang] || FSX.uz_lat)[k]; }
+function openFreeSection(sk){
+  state.activeSpecialtyKey = sk; state.specialtyGroup = 'akt'; state.toifa = TOIFA[0]; state.roundSk = null;
+  state.screen = 'freesec'; render();
+}
+function renderFreeSection(root){
+  renderTopbar(root, true, goLavozim);
+  const sk = state.activeSpecialtyKey;
+  const content = el('div',{class:'content'});
+  const label = el('div',{class:'section-label'}); label.appendChild(txt(sectionTitle(sk))); content.appendChild(label);
+  const sub = document.createElement('div'); sub.style.cssText = 'font-size:12.5px; opacity:.65; margin:-4px 0 14px;'; sub.appendChild(txt(FS('head'))); content.appendChild(sub);
+  const opt = (icon, grad, title, subtitle, onclick) => {
+    const o = el('div',{class:'ticket', style:tierBadgeStyle(grad), onclick});
+    const bd = el('div',{class:'badge'}); bd.appendChild(txt(icon)); o.appendChild(bd);
+    const body = el('div',{class:'ticket-body'});
+    const tt = el('div',{class:'ticket-title'}); tt.appendChild(txt(title)); body.appendChild(tt);
+    const ss = el('div',{class:'ticket-sub'}); ss.appendChild(txt(subtitle)); body.appendChild(ss);
+    o.appendChild(body);
+    const ch = el('div',{class:'chev'}); ch.appendChild(txt('›')); o.appendChild(ch);
+    content.appendChild(o);
+  };
+  opt('📝', '--grad-2', FS('test'), FS('testSub'), ()=>{ state.roundSaved = false; startRound(sk); });
+  opt('🎓', '--grad-4', FS('exam'), FS('examSub'), ()=>startFreeExam(sk));
+  opt('🎧', '--grad-1', FS('listen'), FS('listenSub'), ()=>openListenFor(sk));
+  if(sk === 'akt-xodimi') opt('💬', '--grad-3', FS('oral'), FS('oralSub'), ()=>{ state.toifa = TOIFA[0]; startQuiz(TOIFA[0], 'ogzaki'); });
+  root.appendChild(content);
+  renderBottomNav(root, 'toifalar');
+}
 // O'zbekiston ta'limidagi odatiy foiz chegaralari (86/71/56) — faqat motivatsiya uchun
 function examGrade(pct){ return pct >= 86 ? EX('g5') : pct >= 71 ? EX('g4') : pct >= 56 ? EX('g3') : EX('g2'); }
 function sectionTitle(sk){ return sk === 'dmed-savodxonlik' ? RTX('dmedTitle') : sk === 'akt-xodimi' ? RTX('aktTitle') : ((SPECIALTIES.find(x=>x.key===sk)||{}).name || ''); }
@@ -616,7 +659,7 @@ function listenChip(sk){
   b.appendChild(txt('🎧 ' + RTX('listen')));
   return b;
 }
-function listenBackScreen(){ return ROUND_SPECIALTIES.includes(state.activeSpecialtyKey) ? 'lavozim' : 'toifa'; }
+function listenBackScreen(){ return ROUND_SPECIALTIES.includes(state.activeSpecialtyKey) ? 'freesec' : 'toifa'; }
 function freeSectionLabel(){
   return ({uz_lat:"Bepul bo'lim — cheklovsiz", uz_cyr:"Бепул бўлим — чекловсиз", ru:"Бесплатный раздел — без ограничений", en:"Free section — no limits"})[state.lang] || "Bepul bo'lim — cheklovsiz";
 }
@@ -1938,26 +1981,22 @@ function renderLavozim(root){
 
   { // AKT xodimlari — bepul bo'lim
     const AK = ({uz_lat:["AKT xodimlari","Tibbiyot muassasalari uchun · bepul"], uz_cyr:["АКТ ходимлари","Тиббиёт муассасалари учун · бепул"], ru:["Специалисты ИКТ","Для медучреждений · бесплатно"], en:["IT (ICT) staff","For medical facilities · free"]})[state.lang] || ["AKT xodimlari","Tibbiyot muassasalari uchun · bepul"];
-    const aktCard = el('div',{class:'ticket', style:tierBadgeStyle('--grad-1'), onclick:()=>{ state.roundSaved = false; startRound('akt-xodimi'); }});
+    const aktCard = el('div',{class:'ticket', style:tierBadgeStyle('--grad-1'), onclick:()=>openFreeSection('akt-xodimi')});
     const aktBadge = el('div',{class:'badge', html:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'});
     aktCard.appendChild(aktBadge);
     const aktBody = el('div',{class:'ticket-body'});
     const aktTitle = el('div',{class:'ticket-title'}); aktTitle.appendChild(txt(RTX('aktTitle'))); aktBody.appendChild(aktTitle);
     const aktSub = el('div',{class:'ticket-sub'}); aktSub.appendChild(txt(RTX('sub'))); aktBody.appendChild(aktSub);
-    aktBody.appendChild(listenChip('akt-xodimi'));
-    aktBody.appendChild(examChip('akt-xodimi'));
     aktCard.appendChild(aktBody);
     const aktChev = el('div',{class:'chev'}); aktChev.appendChild(txt('›')); aktCard.appendChild(aktChev);
     content.appendChild(aktCard);
 
     // Kompyuter savodxonligi va DMED — bepul, toifasiz
-    const dmCard = el('div',{class:'ticket', style:tierBadgeStyle('--grad-2'), onclick:()=>{ state.roundSaved = false; startRound('dmed-savodxonlik'); }});
+    const dmCard = el('div',{class:'ticket', style:tierBadgeStyle('--grad-2'), onclick:()=>openFreeSection('dmed-savodxonlik')});
     const dmBadge = el('div',{class:'badge'}); dmBadge.appendChild(txt('💻')); dmCard.appendChild(dmBadge);
     const dmBody = el('div',{class:'ticket-body'});
     const dmTitle = el('div',{class:'ticket-title'}); dmTitle.appendChild(txt(RTX('dmedTitle'))); dmBody.appendChild(dmTitle);
     const dmSub = el('div',{class:'ticket-sub'}); dmSub.appendChild(txt(RTX('sub'))); dmBody.appendChild(dmSub);
-    dmBody.appendChild(listenChip('dmed-savodxonlik'));
-    dmBody.appendChild(examChip('dmed-savodxonlik'));
     dmCard.appendChild(dmBody);
     const dmChev = el('div',{class:'chev'}); dmChev.appendChild(txt('›')); dmCard.appendChild(dmChev);
     content.appendChild(dmCard);
@@ -2934,7 +2973,13 @@ function renderOralList(content){
 }
 
 function renderQuiz(root){
-  renderTopbar(root, true, ()=>{state.screen='toifa'; render();});
+  renderTopbar(root, true, ()=>{
+    if(ROUND_SPECIALTIES.includes(state.activeSpecialtyKey)){ // bepul bo'lim: bo'lim sahifasiga qaytamiz
+      if(state.examActive){ if(!confirm(t().exam_cancel_confirm)) return; cancelExam(); return; }
+      state.screen='freesec'; render(); return;
+    }
+    state.screen='toifa'; render();
+  });
   const content = el('div',{class:'content'});
 
   if(state.quizLoading){
@@ -5741,6 +5786,7 @@ function render(){
   else if(PLAY_BUILD && PLAY_HIDDEN_SCREENS.includes(state.screen)){ state.screen='home'; renderHome(root); }
   else if(state.screen==='home') renderHome(root);
   else if(state.screen==='lavozim') renderLavozim(root);
+  else if(state.screen==='freesec') renderFreeSection(root);
   else if(state.screen==='specialties') renderSpecialties(root);
   else if(state.screen==='toifalar') renderToifalar(root);
   else if(state.screen==='toifa') renderToifaScreen(root);
